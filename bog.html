@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Кубик-прыгун</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070b1c; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #game { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+  :root { --accent: #68e3ff; --accentRGB: 104, 227, 255; }
+
+  /* ---- Кнопки лобби ---- */
+  #playBtn, #shopBtn, #menuBtn {
+    position: fixed;
+    z-index: 7;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.16s ease, box-shadow 0.25s, background 0.25s;
+  }
+  #playBtn:active, #shopBtn:active, #menuBtn:active { transform: scale(0.96); }
+
+  #playBtn {
+    left: 50%;
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+    transform: translateX(-50%);
+    height: 58px;
+    padding: 0 54px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: var(--accent);
+    color: #051320;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    box-shadow: 0 12px 34px rgba(var(--accentRGB), 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+    animation: lobbyPulse 2.6s ease-in-out infinite;
+  }
+  #playBtn:hover { background: #fff; }
+  #playBtn:active { transform: translateX(-50%) scale(0.96); }
+
+  #shopBtn {
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+    height: 46px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(130, 215, 255, 0.3);
+    background: rgba(10, 17, 40, 0.72);
+    color: #d8f2ff;
+    font-size: 14px;
+    font-weight: 700;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  #shopBtn:hover { background: rgba(20, 32, 66, 0.9); }
+  #shopBtn .swatch {
+    width: 15px; height: 15px; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.35);
+    flex: 0 0 auto;
+  }
+  #shopBtn .coins { color: #ffd166; font-size: 13px; }
+
+  #menuBtn {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(130, 215, 255, 0.28);
+    background: rgba(10, 17, 40, 0.72);
+    color: #cfeaff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #menuBtn:hover { background: rgba(20, 32, 66, 0.9); }
+
+  body.mode-start #playBtn,
+  body.mode-start #shopBtn,
+  body.mode-over #menuBtn { display: flex; }
+
+  @keyframes lobbyPulse {
+    0%, 100% { box-shadow: 0 10px 28px rgba(var(--accentRGB), 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.55); }
+    50% { box-shadow: 0 16px 42px rgba(var(--accentRGB), 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.55); }
+  }
+  @media (max-width: 520px) {
+    #playBtn { height: 52px; padding: 0 38px; font-size: 17px; }
+    #shopBtn { height: 44px; padding: 0 13px; font-size: 13px; }
+  }
+
+  /* ---- Каталог скинов ---- */
+  #skinPanel {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+    touch-action: pan-y;
+  }
+  #skinPanel.open { opacity: 1; visibility: visible; }
+  #skinPanel .mp-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(2, 6, 18, 0.66);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .sp-card {
+    position: relative;
+    width: min(440px, 100%);
+    max-height: min(86vh, 690px);
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(21, 31, 66, 0.98), rgba(8, 13, 32, 0.99));
+    border: 1px solid rgba(130, 215, 255, 0.26);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transform: translateY(14px) scale(0.985);
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  #skinPanel.open .sp-card { transform: none; }
+  .sp-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; padding: 22px 22px 12px;
+  }
+  .sp-head h2 { margin: 0; font-size: 22px; letter-spacing: 0.05em; color: #eaf7ff; }
+  .sp-head p { margin: 5px 0 0; font-size: 12.5px; line-height: 1.35; color: rgba(185, 220, 255, 0.62); }
+  .sp-coins {
+    margin-top: 7px; font-size: 13px; font-weight: 700; color: #ffd166;
+  }
+  .sp-x {
+    flex: none; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid rgba(130, 215, 255, 0.22);
+    background: rgba(120, 200, 255, 0.08);
+    color: #cfeaff; font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  .sp-x:hover { background: rgba(120, 200, 255, 0.16); }
+  .sp-list {
+    flex: 1; min-height: 0;
+    padding: 4px 12px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 200, 255, 0.25) transparent;
+  }
+  .skin-item {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; margin: 3px 0; padding: 8px 10px;
+    border: 1px solid transparent; border-radius: 14px;
+    background: transparent; color: #dcefff;
+    font-family: inherit; text-align: left; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .skin-item:hover { background: rgba(120, 200, 255, 0.07); }
+  .skin-item.active {
+    background: rgba(120, 220, 255, 0.1);
+    border-color: rgba(120, 220, 255, 0.42);
+  }
+  .skin-item .preview {
+    flex: none; width: 40px; height: 40px; border-radius: 11px;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  .skin-item .preview::after {
+    content: ''; position: absolute; left: 7px; top: 6px;
+    width: 14px; height: 5px; border-radius: 4px;
+    background: rgba(255,255,255,0.45);
+  }
+  .skin-item .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .skin-item .sname { font-size: 14.5px; font-weight: 700; color: #eaf7ff; }
+  .skin-item .sstate { font-size: 11.5px; color: rgba(180, 215, 255, 0.6); }
+  .skin-item .price {
+    flex: none; padding: 6px 10px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 800;
+    color: #ffd166;
+    background: rgba(255, 209, 102, 0.1);
+    border: 1px solid rgba(255, 209, 102, 0.22);
+  }
+  .skin-item .price.owned { color: #9de7ff; background: rgba(120,220,255,0.08); border-color: rgba(120,220,255,0.18); }
+  .skin-item .price.buy { color: #161204; background: #ffd166; border-color: #ffd166; }
+  .sp-foot {
+    padding: 10px 22px 16px;
+    border-top: 1px solid rgba(120, 200, 255, 0.1);
+    font-size: 11.5px; line-height: 1.4; text-align: center;
+    color: rgba(170, 205, 255, 0.52);
+  }
+  .sp-foot.err { color: #ff9fb0; }
+
+  /* ---- Кнопка музыки ---- */
+  #musicBar {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 999px;
+    background: rgba(10, 17, 40, 0.62);
+    border: 1px solid rgba(130, 215, 255, 0.26);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #d8f2ff;
+    font: 700 13px/1 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+  }
+  #musicBar:hover { background: rgba(17, 28, 60, 0.85); }
+  #musicBar.playing {
+    border-color: var(--accent, #68e3ff);
+    box-shadow: 0 0 20px -4px var(--accent, #68e3ff);
+  }
+  #musicBar .label {
+    max-width: 150px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  #musicBar .note { font-size: 14px; color: var(--accent, #68e3ff); }
+  #musicBar .eq {
+    display: flex; align-items: flex-end; gap: 2px;
+    width: 14px; height: 14px;
+  }
+  #musicBar .eq i {
+    display: block; width: 2.5px; height: 3px; border-radius: 2px;
+    background: var(--accent, #68e3ff);
+    transition: height 0.09s linear;
+  }
+
+  /* ---- Каталог музыки ---- */
+  #musicPanel {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+  }
+  #musicPanel.open { opacity: 1; visibility: visible; }
+  #musicPanel { touch-action: pan-y; }
+  #musicPanel .mp-card { touch-action: manipulation; }
+  #musicPanel .mp-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(2, 6, 18, 0.66);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .mp-card {
+    position: relative;
+    width: min(440px, 100%);
+    max-height: min(86vh, 690px);
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(21, 31, 66, 0.98), rgba(8, 13, 32, 0.99));
+    border: 1px solid rgba(130, 215, 255, 0.26);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transform: translateY(14px) scale(0.985);
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  #musicPanel.open .mp-card { transform: none; }
+  .mp-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; padding: 22px 22px 12px;
+  }
+  .mp-head h2 { margin: 0; font-size: 22px; letter-spacing: 0.05em; color: #eaf7ff; }
+  .mp-head p { margin: 5px 0 0; font-size: 12.5px; line-height: 1.35; color: rgba(185, 220, 255, 0.62); }
+  .mp-x {
+    flex: none; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid rgba(130, 215, 255, 0.22);
+    background: rgba(120, 200, 255, 0.08);
+    color: #cfeaff; font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  .mp-x:hover { background: rgba(120, 200, 255, 0.16); }
+  .mp-list {
+    padding: 4px 12px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 200, 255, 0.25) transparent;
+  }
+  .track {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; margin: 3px 0; padding: 9px 11px;
+    border: 1px solid transparent; border-radius: 14px;
+    background: transparent; color: #dcefff;
+    font-family: inherit; text-align: left; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .track:hover { background: rgba(120, 200, 255, 0.07); }
+  .track.active {
+    background: rgba(var(--c), 0.12);
+    border-color: rgba(var(--c), 0.42);
+  }
+  .track .cov {
+    flex: none; width: 38px; height: 38px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; color: rgb(var(--c));
+    background: radial-gradient(circle at 32% 26%, rgba(var(--c), 0.4), rgba(var(--c), 0.09) 68%, rgba(0, 0, 0, 0.2));
+    border: 1px solid rgba(var(--c), 0.34);
+  }
+  .track .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .track .tname { font-size: 14.5px; font-weight: 700; color: #eaf7ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track .tmeta { font-size: 11.5px; color: rgba(180, 215, 255, 0.6); }
+  .track .eq { flex: none; display: none; align-items: flex-end; gap: 2px; height: 16px; }
+  .track.active .eq { display: flex; }
+  #musicPanel.stopped .track .eq i { animation-play-state: paused; }
+  .track .eq i {
+    width: 3px; height: 3px; border-radius: 2px;
+    background: rgb(var(--c));
+    animation: eqb 0.75s ease-in-out infinite;
+  }
+  .track .eq i:nth-child(1) { animation-delay: -0.42s; }
+  .track .eq i:nth-child(2) { animation-delay: -0.18s; }
+  .track .eq i:nth-child(3) { animation-delay: -0.6s; }
+  .track .eq i:nth-child(4) { animation-delay: -0.3s; }
+  @keyframes eqb { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+  .mp-foot {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 22px 14px;
+    border-top: 1px solid rgba(120, 200, 255, 0.1);
+  }
+  .mp-play {
+    flex: none; width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid rgba(var(--accentRGB), 0.45);
+    background: rgba(var(--accentRGB), 0.13);
+    color: rgb(var(--accentRGB));
+    font-size: 14px; cursor: pointer;
+  }
+  .mp-play:hover { background: rgba(var(--accentRGB), 0.22); }
+  .mp-vol {
+    flex: 1; display: flex; align-items: center; gap: 10px;
+    font-size: 12px; color: rgba(190, 220, 255, 0.6);
+  }
+  .mp-vol input { flex: 1; accent-color: rgb(var(--accentRGB)); }
+  .mp-hint {
+    padding: 0 22px 18px;
+    font-size: 11px; text-align: center;
+    color: rgba(170, 205, 255, 0.42);
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<button id="musicBar" type="button" aria-label="Открыть каталог музыки">
+  <span class="note" aria-hidden="true">♪</span>
+  <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <span class="label" id="musicBarLabel">Музыка</span>
+</button>
+
+<div id="musicPanel" aria-hidden="true">
+  <div class="mp-backdrop" data-close></div>
+  <div class="mp-card" role="dialog" aria-modal="true" aria-label="Каталог музыки">
+    <div class="mp-head">
+      <div>
+        <h2>МУЗЫКА</h2>
+        <p>Выбери трек — платформы начнут танцевать в такт</p>
+      </div>
+      <button class="mp-x" type="button" aria-label="Закрыть" data-close>✕</button>
+    </div>
+    <div class="mp-list" id="trackList"></div>
+    <div class="mp-foot">
+      <button class="mp-play" id="musicPower" type="button" aria-label="Пауза">❚❚</button>
+      <label class="mp-vol">Громкость<input id="musicVol" type="range" min="0" max="100" step="1" value="65"></label>
+    </div>
+    <div class="mp-hint">Кубик прыгает в бит, платформы выстраиваются по ритму</div>
+  </div>
+</div>
+
+<div id="skinPanel" aria-hidden="true">
+  <div class="mp-backdrop" data-skin-close></div>
+  <div class="sp-card" role="dialog" aria-modal="true" aria-label="Магазин скинов">
+    <div class="sp-head">
+      <div>
+        <h2>МАГАЗИН</h2>
+        <p>Выбери цвет кубика. Обычный скин стоит 100 монет</p>
+        <div class="sp-coins" id="skinPanelCoins">Монет: 0</div>
+      </div>
+      <button class="sp-x" type="button" aria-label="Закрыть" data-skin-close>✕</button>
+    </div>
+    <div class="sp-list" id="skinList"></div>
+    <div class="sp-foot" id="skinHint">Монеты копятся за собранные кристаллы — даже после падения</div>
+  </div>
+</div>
+
+<button id="playBtn" type="button" aria-label="Играть">ИГРАТЬ</button>
+
+<button id="shopBtn" type="button" aria-label="Магазин скинов">
+  <span class="swatch" id="shopSwatch" aria-hidden="true"></span>
+  <span class="label">Магазин</span>
+  <span class="coins" id="shopCoins">● 0</span>
+</button>
+
+<button id="menuBtn" type="button" aria-label="Вернуться в лобби">В ЛОББИ</button>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  // ---- Настройки физики ----
+  const GRAVITY = 2400;      // px / s^2
+  const JUMP = -980;         // сила прыжка, px / s
+  const MOVE = 560;          // скорость движения, px / s
+  const METER = 44;          // сколько пикселей в одном "метре"
+  const SPRING_MULT = 1.5;   // во сколько раз выше прыжок с пружины
+  const FLIGHT_BEATS = 0.94; // доля бита в полёте; остаток — пауза перед прыжком в бит
+  const SKIN_PRICE = 100;    // цена обычного скина
+  const LOBBY_SAD_AFTER = 8; // через сколько секунд простоя кубик в лобби грустнеет
+
+  // Цветовые скины кубика. Классический открыт сразу, остальные покупаются.
+  const SKINS = [
+    { id: 'classic',  name: 'Классика',   top: '#c4f7ff', mid: '#59cbff', bot: '#2a6cff', glow: '110,225,255', eye: '#08182f', price: 0 },
+    { id: 'red',      name: 'Красный',    top: '#ffd6d6', mid: '#ff6b6b', bot: '#b71c1c', glow: '255,105,105', eye: '#2a0808', price: SKIN_PRICE },
+    { id: 'orange',   name: 'Оранжевый',  top: '#ffe6c7', mid: '#ffa94d', bot: '#d97706', glow: '255,165,80',  eye: '#2a1404', price: SKIN_PRICE },
+    { id: 'yellow',   name: 'Жёлтый',     top: '#fff7bf', mid: '#ffd93d', bot: '#ca8a04', glow: '255,220,90',  eye: '#2a2205', price: SKIN_PRICE },
+    { id: 'lime',     name: 'Лаймовый',   top: '#ecffc2', mid: '#a3e635', bot: '#4d7c0f', glow: '175,235,90',  eye: '#182405', price: SKIN_PRICE },
+    { id: 'green',    name: 'Зелёный',    top: '#d1fae5', mid: '#34d399', bot: '#047857', glow: '90,230,165',  eye: '#052e22', price: SKIN_PRICE },
+    { id: 'mint',     name: 'Мятный',     top: '#d7fff6', mid: '#5eead4', bot: '#0f9b8e', glow: '100,240,220', eye: '#04302c', price: SKIN_PRICE },
+    { id: 'blue',     name: 'Синий',      top: '#dbeafe', mid: '#60a5fa', bot: '#1d4ed8', glow: '110,170,255', eye: '#081a33', price: SKIN_PRICE },
+    { id: 'purple',   name: 'Фиолетовый', top: '#ede9fe', mid: '#a78bfa', bot: '#6d28d9', glow: '180,140,255', eye: '#1a0a33', price: SKIN_PRICE },
+    { id: 'pink',     name: 'Розовый',    top: '#fce7f3', mid: '#f472b6', bot: '#be185d', glow: '255,130,190', eye: '#2d0820', price: SKIN_PRICE },
+    { id: 'white',    name: 'Белый',      top: '#ffffff', mid: '#e2e8f0', bot: '#94a3b8', glow: '230,240,255', eye: '#1e293b', price: SKIN_PRICE },
+    { id: 'graphite', name: 'Графитовый', top: '#6b7280', mid: '#374151', bot: '#111827', glow: '120,140,170', eye: '#e5e7eb', price: SKIN_PRICE },
+  ];
+
+  let W = 0, H = 0, DPR = 1;
+  let vignette = null;
+  let actx = null;
+  let sfxGain = null;
+
+  function loadCoins() {
+    try { return Math.max(0, Math.floor(Number(localStorage.getItem('cubeJumpCoins')) || 0)); }
+    catch (e) { return 0; }
+  }
+  function saveCoins(v) {
+    try { localStorage.setItem('cubeJumpCoins', String(Math.max(0, Math.floor(v)))); } catch (e) {}
+  }
+  function loadOwnedSkins() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('cubeJumpOwnedSkins') || '["classic"]');
+      const set = new Set(Array.isArray(raw) ? raw : ['classic']);
+      set.add('classic');
+      return [...set].filter(id => SKINS.some(s => s.id === id));
+    } catch (e) { return ['classic']; }
+  }
+  function saveOwnedSkins(list) {
+    try { localStorage.setItem('cubeJumpOwnedSkins', JSON.stringify(list)); } catch (e) {}
+  }
+  function loadSelectedSkin() {
+    try {
+      const id = localStorage.getItem('cubeJumpSkin') || 'classic';
+      return SKINS.some(s => s.id === id) ? id : 'classic';
+    } catch (e) { return 'classic'; }
+  }
+  function saveSelectedSkin(id) {
+    try { localStorage.setItem('cubeJumpSkin', id); } catch (e) {}
+  }
+  function skinById(id) { return SKINS.find(s => s.id === id) || SKINS[0]; }
+  function currentSkin() { return skinById(state.skinId); }
+
+  const state = {
+    mode: 'start',          // start | playing | over
+    paused: false,
+    time: 0,
+    overAt: 0,
+    best: loadBest(),
+    coins: loadCoins(),
+    ownedSkins: loadOwnedSkins(),
+    skinId: loadSelectedSkin(),
+    lobbyIdle: 0,
+    lobbyMood: 0,
+    lobbyLook: 0,
+    lobbyLookCur: 0,
+    lobbyLookTimer: 2,
+    lobbyBlink: 0,
+    lobbyBlinkTimer: 3,
+  };
+  if (!state.ownedSkins.includes(state.skinId)) {
+    state.skinId = 'classic';
+    saveSelectedSkin(state.skinId);
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.body.classList.toggle('mode-start', mode === 'start');
+    document.body.classList.toggle('mode-playing', mode === 'playing');
+    document.body.classList.toggle('mode-over', mode === 'over');
+  }
+
+  function noteLobbyActivity() {
+    if (state.mode !== 'start') return;
+    state.lobbyIdle = 0;
+  }
+
+  const player = {
+    x: 0, y: 0, vx: 0, vy: 0,
+    w: 34, h: 34,
+    sx: 1, sy: 1, dir: 1,
+    onPlatform: null,
+    grounded: false,
+  };
+
+  const game = {
+    camY: 0,
+    startY: 0,
+    maxHeight: 0,
+    platforms: [],
+    coins: [],
+    particles: [],
+    stars: [],
+    topY: 0,
+    topX: 0,
+    spawnCount: 0,
+    coinsCollected: 0,
+    shake: 0,
+    newRecord: false,
+  };
+
+  // ---- Утилиты ----
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mod = (v, m) => ((v % m) + m) % m;
+  const font = (size, weight = 700) =>
+    `${weight} ${Math.round(size)}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+
+  function loadBest() {
+    try { return Number(localStorage.getItem('cubeJumpBest')) || 0; }
+    catch (e) { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem('cubeJumpBest', String(v)); } catch (e) {}
+  }
+
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ---- Музыка: каталог синтезируется прямо в браузере (без файлов) ----
+  const TRACKS = [
+    {
+      id: 'neon', name: 'Неоновый рассвет', genre: 'синтвейв', bpm: 104,
+      accent: '#68e3ff', rgb: '104,227,255',
+      prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], // Am F C G
+      kick:  'x...x...x...x...',
+      snare: '....x.......x...',
+      hat:   '..x...x...x...x.',
+      bass: [0, -1, 0, -1, 7, -1, 0, -1, 0, -1, 0, -1, 7, -1, 0, -1],
+      bassOct: -12, bassWave: 'sawtooth', bassCut: 850,
+      arp: [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 3, 2, 1, 0, 1],
+      arpOct: 12, arpWave: 'triangle', arpVol: 0.085, arpDur: 0.19, arpCut: 2600,
+      pad: true, padWave: 'sawtooth', padVol: 0.032, padCut: 780,
+      swing: 0, delayTime: 0.29, delayMix: 0.22,
+    },
+    {
+      id: 'pixel', name: 'Пиксельный дождь', genre: 'чиптюн', bpm: 128,
+      accent: '#7dffb0', rgb: '125,255,176',
+      prog: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]], // C G Am F
+      kick:  'x...x...x...x...',
+      snare: '....x.......x...',
+      hat:   'x.x.x.x.x.x.x.x.',
+      bass: [0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1],
+      bassOct: -12, bassWave: 'square', bassCut: 620,
+      arp: [0, 2, 1, 2, 0, 2, 1, 2, 3, 2, 1, 2, 0, 2, 1, 2],
+      arpOct: 12, arpWave: 'square', arpVol: 0.05, arpDur: 0.11, arpCut: 3800,
+      pad: false, padWave: 'square', padVol: 0.02, padCut: 1200,
+      swing: 0, delayTime: 0.22, delayMix: 0.16,
+    },
+    {
+      id: 'luna', name: 'Лунная пыль', genre: 'лоу-фай', bpm: 84,
+      accent: '#c9a7ff', rgb: '201,167,255',
+      prog: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]], // Dm Bb F C
+      kick:  'x.......x.......',
+      snare: '....x.......x...',
+      hat:   '..x.....x.....x.',
+      bass: [0, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, 7, -1, -1, -1],
+      bassOct: -12, bassWave: 'triangle', bassCut: 480,
+      arp: [0, -1, 2, -1, 1, -1, 2, -1, 0, -1, 2, -1, 1, -1, 3, -1],
+      arpOct: 12, arpWave: 'sine', arpVol: 0.075, arpDur: 0.36, arpCut: 2200,
+      pad: true, padWave: 'triangle', padVol: 0.045, padCut: 620,
+      swing: 0.18, delayTime: 0.36, delayMix: 0.3,
+    },
+    {
+      id: 'turbo', name: 'Турбо', genre: 'техно', bpm: 140,
+      accent: '#ffb45e', rgb: '255,180,94',
+      prog: [[52, 55, 59], [48, 52, 55], [55, 59, 62], [50, 54, 57]], // Em C G D
+      kick:  'x...x...x...x...',
+      snare: '....x.......x...',
+      hat:   '..o...o...o...o.',
+      bass: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0],
+      bassOct: -12, bassWave: 'sawtooth', bassCut: 720,
+      arp: [-1, -1, -1, 2, -1, -1, 1, -1, -1, -1, -1, 2, -1, -1, 3, -1],
+      arpOct: 12, arpWave: 'sawtooth', arpVol: 0.05, arpDur: 0.15, arpCut: 3000,
+      pad: false, padWave: 'sawtooth', padVol: 0.02, padCut: 900,
+      swing: 0, delayTime: 0.18, delayMix: 0.12,
+    },
+    {
+      id: 'sun', name: 'Солнечный бит', genre: 'хаус', bpm: 122,
+      accent: '#ffd76e', rgb: '255,215,110',
+      prog: [[53, 57, 60], [55, 59, 62], [52, 55, 59], [57, 60, 64]], // F G Em Am
+      kick:  'x...x...x...x...',
+      snare: '....x.......x...',
+      hat:   '..o...o...o...o.',
+      bass: [0, -1, 0, -1, 12, -1, 0, -1, 0, -1, 0, -1, 12, -1, 7, -1],
+      bassOct: -12, bassWave: 'sawtooth', bassCut: 650,
+      arp: [0, 1, 2, 1, 3, 2, 1, 2, 0, 1, 2, 1, 3, 2, 1, 0],
+      arpOct: 12, arpWave: 'square', arpVol: 0.06, arpDur: 0.15, arpCut: 3200,
+      pad: true, padWave: 'sawtooth', padVol: 0.028, padCut: 900,
+      swing: 0, delayTime: 0.24, delayMix: 0.18,
+    },
+    {
+      id: 'sputnik', name: 'Спутник', genre: 'эмбиент', bpm: 76,
+      accent: '#8fb4ff', rgb: '143,180,255',
+      prog: [[45, 48, 52], [50, 53, 57], [48, 52, 55], [43, 46, 50]], // Am Dm C G
+      kick:  'x.......x.......',
+      snare: '............x...',
+      hat:   '......x.......x.',
+      bass: [0, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, 7, -1],
+      bassOct: -12, bassWave: 'sine', bassCut: 400,
+      arp: [0, -1, -1, 2, -1, -1, 1, -1, 0, -1, -1, 2, -1, -1, 3, -1],
+      arpOct: 12, arpWave: 'sine', arpVol: 0.065, arpDur: 0.55, arpCut: 1800,
+      pad: true, padWave: 'triangle', padVol: 0.05, padCut: 700,
+      swing: 0, delayTime: 0.45, delayMix: 0.35,
+    },
+  ];
+
+  const music = {
+    trackIndex: 0,
+    startedIndex: -1,
+    enabled: true,
+    playing: false,
+    volume: 0.65,
+    bpm: 104,
+    timer: null,
+    startAt: 0,
+    nextStepTime: 0,
+    step: 0,
+    master: null,
+    voice: null,
+    delay: null,
+    delayWet: null,
+    delayFb: null,
+    noise: null,
+  };
+
+  const beat = { pos: 0, index: -1, lastIndex: -1, phase: 0, pulse: 0, bar: 0, strong: 0 };
+
+  // Ритм прыжков: один прыжок = один бит выбранного трека.
+  const rhythm = {
+    beatDur: 60 / 104,
+    lastLaunch: -1,
+  };
+
+  const rings = [];
+
+  function loadMusicSettings() {
+    try {
+      const t = localStorage.getItem('cubeJumpMusicTrack');
+      if (t !== null) music.trackIndex = clamp(Number(t) || 0, 0, TRACKS.length - 1);
+      const v = localStorage.getItem('cubeJumpMusicVol');
+      music.volume = v !== null ? clamp(Number(v), 0, 1) : 0.65;
+      music.enabled = localStorage.getItem('cubeJumpMusicOn') !== '0';
+    } catch (e) {}
+  }
+  function saveMusicSettings() {
+    try {
+      localStorage.setItem('cubeJumpMusicTrack', String(music.trackIndex));
+      localStorage.setItem('cubeJumpMusicVol', String(music.volume));
+      localStorage.setItem('cubeJumpMusicOn', music.enabled ? '1' : '0');
+    } catch (e) {}
+  }
+
+  function applyAccent(track) {
+    document.documentElement.style.setProperty('--accent', track.accent);
+    document.documentElement.style.setProperty('--accentRGB', track.rgb);
+  }
+
+  function initAudio() {
+    if (actx) {
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+
+      const comp = actx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 3.5;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.25;
+      comp.connect(actx.destination);
+
+      sfxGain = actx.createGain();
+      sfxGain.gain.value = 0.85;
+      sfxGain.connect(comp);
+
+      music.master = actx.createGain();
+      music.master.gain.value = 0;
+      music.master.connect(comp);
+
+      music.delay = actx.createDelay(1.0);
+      music.delayFb = actx.createGain();
+      music.delayFb.gain.value = 0.32;
+      music.delayWet = actx.createGain();
+      music.delayWet.gain.value = 0.2;
+      music.delay.connect(music.delayFb);
+      music.delayFb.connect(music.delay);
+      music.delay.connect(music.delayWet);
+      music.delayWet.connect(music.master);
+
+      const len = Math.floor(actx.sampleRate * 0.6);
+      music.noise = actx.createBuffer(1, len, actx.sampleRate);
+      const data = music.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
+    } catch (e) {}
+  }
+
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function kick(t) {
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(155, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.16);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.95, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    o.connect(g).connect(music.voice);
+    o.start(t);
+    o.stop(t + 0.36);
+  }
+
+  function snare(t) {
+    const src = actx.createBufferSource();
+    src.buffer = music.noise;
+    const f = actx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 1400;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    src.connect(f).connect(g).connect(music.voice);
+    src.start(t, Math.random() * 0.3, 0.2);
+    src.stop(t + 0.21);
+
+    const o = actx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(190, t);
+    const og = actx.createGain();
+    og.gain.setValueAtTime(0.12, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    o.connect(og).connect(music.voice);
+    o.start(t);
+    o.stop(t + 0.1);
+  }
+
+  function hat(t, open) {
+    const dur = open ? 0.17 : 0.045;
+    const src = actx.createBufferSource();
+    src.buffer = music.noise;
+    const f = actx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 7600;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(open ? 0.1 : 0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(music.voice);
+    src.start(t, Math.random() * 0.3, dur + 0.02);
+    src.stop(t + dur + 0.03);
+  }
+
+  function bass(t, midi, dur, track) {
+    const o = actx.createOscillator();
+    o.type = track.bassWave;
+    o.frequency.value = midiToFreq(midi);
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 4;
+    f.frequency.setValueAtTime(track.bassCut, t);
+    f.frequency.exponentialRampToValueAtTime(170, t + dur);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.24, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(music.voice);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+
+  function pluck(t, midi, track) {
+    const o = actx.createOscillator();
+    o.type = track.arpWave;
+    o.frequency.value = midiToFreq(midi);
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = track.arpCut;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(track.arpVol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + track.arpDur);
+    o.connect(f).connect(g).connect(music.voice);
+    const send = actx.createGain();
+    send.gain.value = track.delayMix;
+    g.connect(send).connect(music.delay);
+    o.start(t);
+    o.stop(t + track.arpDur + 0.03);
+  }
+
+  function pad(t, chord, dur, track) {
+    const g = actx.createGain();
+    const vol = track.padVol;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.28);
+    g.gain.setValueAtTime(vol, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = track.padCut;
+    f.Q.value = 0.6;
+    f.connect(g).connect(music.voice);
+    for (const midi of chord) {
+      for (const det of [-7, 7]) {
+        const o = actx.createOscillator();
+        o.type = track.padWave;
+        o.frequency.value = midiToFreq(midi);
+        o.detune.value = det;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      }
+    }
+  }
+
+  function scheduleStep(track, step, when, stepDur) {
+    const s = step % 16;
+    const chord = track.prog[Math.floor(step / 16) % track.prog.length];
+    const t = when + (s % 2 ? (track.swing || 0) * stepDur * 0.5 : 0);
+
+    if (track.kick[s] === 'x') kick(t);
+    if (track.snare[s] === 'x') snare(t);
+    const h = track.hat[s];
+    if (h === 'x' || h === 'o') hat(t, h === 'o');
+
+    const b = track.bass[s];
+    if (b >= 0) bass(t, chord[0] + track.bassOct + b, stepDur * 1.7, track);
+
+    const a = track.arp[s];
+    if (a >= 0) {
+      const octShift = track.arpOct + (a >= 3 ? 12 : 0);
+      pluck(t, chord[a % 3] + octShift, track);
+    }
+
+    if (track.pad && s === 0) pad(t, chord, stepDur * 16, track);
+  }
+
+  function scheduleLoop() {
+    if (!music.playing || !actx) return;
+    const track = TRACKS[music.startedIndex];
+    if (!track) return;
+    const stepDur = 60 / track.bpm / 4;
+    const horizon = actx.currentTime + 0.12;
+    while (music.nextStepTime < horizon) {
+      scheduleStep(track, music.step, music.nextStepTime, stepDur);
+      music.nextStepTime += stepDur;
+      music.step++;
+    }
+  }
+
+  function applyVolume(soft) {
+    if (!actx || !music.master) return;
+    const t = actx.currentTime;
+    const v = music.enabled && music.playing ? music.volume * 0.85 : 0;
+    music.master.gain.cancelScheduledValues(t);
+    if (soft) {
+      music.master.gain.setValueAtTime(0, t);
+      music.master.gain.linearRampToValueAtTime(v, t + 0.12);
+    } else {
+      music.master.gain.setTargetAtTime(v, t, 0.05);
+    }
+  }
+
+  function startMusic() {
+    if (!actx) return;
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    clearInterval(music.timer);
+    music.timer = null;
+
+    if (music.voice) {
+      const old = music.voice;
+      const t = actx.currentTime;
+      try {
+        old.gain.cancelScheduledValues(t);
+        old.gain.setTargetAtTime(0, t, 0.03);
+        setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 800);
+      } catch (e) {}
+    }
+    music.voice = actx.createGain();
+    music.voice.gain.value = 1;
+    music.voice.connect(music.master);
+
+    const track = TRACKS[music.trackIndex];
+    music.startedIndex = music.trackIndex;
+    music.bpm = track.bpm;
+    rhythm.beatDur = 60 / track.bpm;
+    rhythm.lastLaunch = -1;
+    music.delay.delayTime.value = track.delayTime;
+    music.delayWet.gain.value = track.delayMix;
+
+    music.startAt = actx.currentTime + 0.06;
+    music.nextStepTime = music.startAt;
+    music.step = 0;
+    music.playing = true;
+    beat.lastIndex = -1;
+    beat.pos = 0;
+    beat.phase = 0;
+    beat.pulse = 0;
+    beat.index = -1;
+
+    applyVolume(true);
+    scheduleLoop();
+    music.timer = setInterval(scheduleLoop, 25);
+    updateMusicUI();
+  }
+
+  function stopMusic() {
+    music.playing = false;
+    clearInterval(music.timer);
+    music.timer = null;
+    beat.pulse = 0;
+    beat.strong = 0;
+    rhythm.lastLaunch = -1;
+    applyVolume();
+    updateMusicUI();
+  }
+
+  function toggleMusic() {
+    initAudio();
+    if (!actx) return;
+    if (music.playing) {
+      music.enabled = false;
+      stopMusic();
+    } else {
+      music.enabled = true;
+      startMusic();
+    }
+    saveMusicSettings();
+  }
+
+  function selectTrack(i, play) {
+    music.trackIndex = clamp(i, 0, TRACKS.length - 1);
+    rhythm.beatDur = 60 / TRACKS[music.trackIndex].bpm;
+    if (play) music.enabled = true;
+    initAudio();
+    if (play) {
+      if (!music.playing || music.startedIndex !== music.trackIndex) startMusic();
+    }
+    applyAccent(TRACKS[music.trackIndex]);
+    saveMusicSettings();
+    updateMusicUI();
+  }
+
+  // ---- Ритм: бит, кольца, искры ----
+  function onBeat(index, strong) {
+    if (!music.playing) return;
+    const track = TRACKS[music.trackIndex];
+
+    const visible = [];
+    for (const p of game.platforms) {
+      if (p.y > game.camY - 40 && p.y < game.camY + H + 40) visible.push(p);
+    }
+    const stride = Math.max(1, Math.ceil(visible.length / 7));
+    for (let i = 0; i < visible.length; i += stride) {
+      if (Math.random() < 0.6) {
+        const p = visible[i];
+        burst(p.x + rand(-p.w * 0.3, p.w * 0.3), p.y - 2, track.accent, strong ? 3 : 1, 0.55);
+      }
+    }
+
+    rings.push({
+      x: player.x, y: player.y,
+      r: player.w * 0.75,
+      max: strong ? 230 : 115,
+      life: 0,
+      maxLife: strong ? 0.9 : 0.55,
+      color: track.accent,
+      width: strong ? 3 : 1.8,
+    });
+    if (strong) {
+      rings.push({
+        x: W / 2, y: game.camY + H + 50,
+        r: 24, max: Math.max(W, H) * 0.75,
+        life: 0, maxLife: 1.5,
+        color: track.accent, width: 2.5,
+      });
+    }
+    if (rings.length > 40) rings.splice(0, rings.length - 40);
+  }
+
+  function updateBeat() {
+    if (music.playing && actx && actx.state === 'running') {
+      const pos = Math.max(0, (actx.currentTime - music.startAt) * music.bpm / 60);
+      beat.pos = pos;
+      const idx = Math.floor(pos);
+      beat.index = idx;
+      beat.phase = pos - idx;
+      beat.bar = Math.floor(idx / 4) % 4;
+      const strong = idx % 4 === 0;
+      beat.strong = strong ? 1 : 0;
+      beat.pulse = Math.pow(1 - beat.phase, 2.1) * (strong ? 1 : 0.62);
+      if (idx !== beat.lastIndex) {
+        beat.lastIndex = idx;
+        onBeat(idx, strong);
+      }
+    } else {
+      beat.pulse = 0;
+      beat.strong = 0;
+    }
+  }
+
+  function updateRings(dt) {
+    for (const r of rings) {
+      r.life += dt;
+      const k = clamp(r.life / r.maxLife, 0, 1);
+      r.r += (r.max - r.r) * Math.min(1, dt * (2.2 + k * 2.5));
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      if (rings[i].life >= rings[i].maxLife) rings.splice(i, 1);
+    }
+  }
+
+  function drawRings() {
+    for (const r of rings) {
+      const k = clamp(r.life / r.maxLife, 0, 1);
+      const a = (1 - k) * 0.45;
+      if (a <= 0.01) continue;
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = r.width;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function platformPulse(p) {
+    if (!music.playing) return 0;
+    const local = mod(beat.pos + p.y * 0.0018 + p.x * 0.0012, 1);
+    const wave = Math.pow(1 - local, 4);
+    // Общий «удар» на сильную долю — двигается вся сцена, а не только волна.
+    const globalPulse = beat.pulse * (beat.strong ? 0.5 : 0.3);
+    return Math.min(1, wave + globalPulse);
+  }
+
+  // ---- Интерфейс каталога ----
+  const musicBarEl = document.getElementById('musicBar');
+  const musicPanelEl = document.getElementById('musicPanel');
+  const trackListEl = document.getElementById('trackList');
+  const musicPowerEl = document.getElementById('musicPower');
+  const musicVolEl = document.getElementById('musicVol');
+  const musicBarLabelEl = document.getElementById('musicBarLabel');
+  const eqBars = Array.from(musicBarEl.querySelectorAll('.eq i'));
+
+  let panelOpen = false;
+
+  function buildTrackList() {
+    trackListEl.innerHTML = '';
+    TRACKS.forEach((t, i) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'track';
+      row.dataset.index = String(i);
+      row.style.setProperty('--c', t.rgb);
+      row.innerHTML =
+        '<span class="cov">♪</span>' +
+        '<span class="info"><span class="tname"></span><span class="tmeta"></span></span>' +
+        '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+      row.querySelector('.tname').textContent = t.name;
+      row.querySelector('.tmeta').textContent = t.genre + ' · ' + t.bpm + ' BPM';
+      row.addEventListener('click', () => selectTrack(i, true));
+      trackListEl.appendChild(row);
+    });
+  }
+
+  function updateMusicUI() {
+    const track = TRACKS[music.trackIndex];
+    applyAccent(track);
+    musicPanelEl.classList.toggle('stopped', !music.playing);
+    Array.from(trackListEl.children).forEach((row, i) => {
+      const active = i === music.trackIndex;
+      row.classList.toggle('active', active);
+      row.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    musicPowerEl.textContent = music.playing ? '❚❚' : '▶';
+    musicPowerEl.setAttribute('aria-label', music.playing ? 'Пауза' : 'Играть');
+    musicVolEl.value = String(Math.round(music.volume * 100));
+    musicBarEl.classList.toggle('playing', music.playing);
+    musicBarLabelEl.textContent = music.playing ? track.name : 'Музыка';
+    musicBarEl.title = track.name + ' · ' + track.bpm + ' BPM · открыть каталог';
+    musicBarEl.setAttribute('aria-label', 'Музыка: ' + track.name + '. Открыть каталог');
+  }
+
+  function openPanel() {
+    closeSkinPanel();
+    panelOpen = true;
+    musicPanelEl.classList.add('open');
+    musicPanelEl.setAttribute('aria-hidden', 'false');
+    syncPause();
+    keys.clear();
+    pointers.clear();
+    updateMusicUI();
+  }
+
+  function closePanel() {
+    panelOpen = false;
+    musicPanelEl.classList.remove('open');
+    musicPanelEl.setAttribute('aria-hidden', 'true');
+    syncPause();
+  }
+
+  function updateMusicBar() {
+    const playing = music.playing;
+    for (let i = 0; i < eqBars.length; i++) {
+      let hgt = 3;
+      if (playing) {
+        const wob = 0.55 + 0.45 * Math.sin(state.time * (5 + i * 1.7) + i * 1.3);
+        hgt = 3 + 11 * clamp(beat.pulse * 1.1 + 0.12, 0, 1) * wob;
+      }
+      eqBars[i].style.height = hgt.toFixed(1) + 'px';
+    }
+  }
+
+  // ---- Каталог скинов (магазин в лобби) ----
+  const shopBtnEl = document.getElementById('shopBtn');
+  const shopSwatchEl = document.getElementById('shopSwatch');
+  const shopCoinsEl = document.getElementById('shopCoins');
+  const playBtnEl = document.getElementById('playBtn');
+  const menuBtnEl = document.getElementById('menuBtn');
+  const skinPanelEl = document.getElementById('skinPanel');
+  const skinListEl = document.getElementById('skinList');
+  const skinPanelCoinsEl = document.getElementById('skinPanelCoins');
+  const skinHintEl = document.getElementById('skinHint');
+
+  let skinPanelOpen = false;
+  let skinHintTimer = 0;
+
+  function syncPause() {
+    state.paused = panelOpen || skinPanelOpen;
+  }
+
+  function skinGradient(s) {
+    return `linear-gradient(180deg, ${s.top} 0%, ${s.mid} 45%, ${s.bot} 100%)`;
+  }
+
+  function buildSkinList() {
+    skinListEl.innerHTML = '';
+    for (const s of SKINS) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'skin-item';
+      row.dataset.skin = s.id;
+
+      const preview = document.createElement('span');
+      preview.className = 'preview';
+      preview.style.background = skinGradient(s);
+      preview.style.boxShadow = `0 0 16px rgba(${s.glow},0.35)`;
+
+      const info = document.createElement('span');
+      info.className = 'info';
+      const name = document.createElement('span');
+      name.className = 'sname';
+      name.textContent = s.name;
+      const st = document.createElement('span');
+      st.className = 'sstate';
+      info.append(name, st);
+
+      const price = document.createElement('span');
+      price.className = 'price';
+      row.append(preview, info, price);
+
+      row.addEventListener('click', () => onSkinClick(s.id));
+      skinListEl.appendChild(row);
+    }
+    updateSkinUI();
+  }
+
+  function updateSkinUI() {
+    const cur = currentSkin();
+    skinPanelCoinsEl.textContent = 'Монет: ' + state.coins;
+    shopCoinsEl.textContent = '● ' + state.coins;
+    shopSwatchEl.style.background = skinGradient(cur);
+    shopSwatchEl.style.boxShadow = `0 0 10px rgba(${cur.glow},0.7)`;
+    shopBtnEl.title = 'Магазин · сейчас надет скин «' + cur.name + '»';
+    shopBtnEl.setAttribute('aria-label', 'Магазин скинов. Надет: ' + cur.name);
+
+    Array.from(skinListEl.children).forEach(row => {
+      const s = skinById(row.dataset.skin);
+      const owned = state.ownedSkins.includes(s.id);
+      const active = state.skinId === s.id;
+      row.classList.toggle('active', active);
+      row.setAttribute('aria-pressed', active ? 'true' : 'false');
+      row.querySelector('.sstate').textContent =
+        active ? 'Выбран' : owned ? 'Куплен' : 'Обычный скин';
+      const priceEl = row.querySelector('.price');
+      if (owned) {
+        priceEl.className = 'price owned';
+        priceEl.textContent = active ? '✓' : 'Выбрать';
+      } else {
+        priceEl.className = 'price buy';
+        priceEl.textContent = '● ' + s.price;
+      }
+    });
+  }
+
+  function showSkinHint(text, isError) {
+    clearTimeout(skinHintTimer);
+    skinHintEl.textContent = text;
+    skinHintEl.classList.toggle('err', !!isError);
+    if (isError) {
+      skinHintTimer = setTimeout(() => {
+        skinHintEl.textContent = 'Монеты копятся за собранные кристаллы — даже после падения';
+        skinHintEl.classList.remove('err');
+      }, 1800);
+    }
+  }
+
+  function onSkinClick(id) {
+    const s = skinById(id);
+    if (state.ownedSkins.includes(id)) {
+      if (state.skinId !== id) {
+        state.skinId = id;
+        saveSelectedSkin(id);
+        updateSkinUI();
+        tone(620, 0.08, 'triangle', 0.03, 880);
+      }
+      return;
+    }
+    if (state.coins < s.price) {
+      showSkinHint('Не хватает ' + (s.price - state.coins) + ' монет', true);
+      tone(180, 0.12, 'sawtooth', 0.025, 120);
+      return;
+    }
+    state.coins -= s.price;
+    saveCoins(state.coins);
+    state.ownedSkins.push(id);
+    saveOwnedSkins(state.ownedSkins);
+    state.skinId = id;
+    saveSelectedSkin(id);
+    updateSkinUI();
+    showSkinHint('Скин «' + s.name + '» куплен и выбран', false);
+    tone(660, 0.09, 'triangle', 0.035, 990);
+    tone(990, 0.12, 'triangle', 0.025, 1320, 0.07);
+  }
+
+  function openSkinPanel() {
+    closePanel();
+    state.lobbyIdle = 0;
+    skinPanelOpen = true;
+    clearTimeout(skinHintTimer);
+    skinHintEl.textContent = 'Монеты копятся за собранные кристаллы — даже после падения';
+    skinHintEl.classList.remove('err');
+    skinPanelEl.classList.add('open');
+    skinPanelEl.setAttribute('aria-hidden', 'false');
+    syncPause();
+    keys.clear();
+    pointers.clear();
+    updateSkinUI();
+  }
+
+  function closeSkinPanel() {
+    if (!skinPanelOpen) return;
+    skinPanelOpen = false;
+    state.lobbyIdle = 0;
+    skinPanelEl.classList.remove('open');
+    skinPanelEl.setAttribute('aria-hidden', 'true');
+    syncPause();
+  }
+
+  shopBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    initAudio();
+    if (state.mode !== 'start') return;
+    noteLobbyActivity();
+    openSkinPanel();
+  });
+  playBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    initAudio();
+    startGame();
+  });
+  menuBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    toLobby();
+  });
+  skinPanelEl.querySelectorAll('[data-skin-close]').forEach(el => {
+    el.addEventListener('click', closeSkinPanel);
+  });
+
+  musicBarEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    initAudio();
+    state.lobbyIdle = 0;
+    openPanel();
+  });
+  musicPanelEl.querySelectorAll('[data-close]').forEach(el => {
+    el.addEventListener('click', closePanel);
+  });
+  musicPowerEl.addEventListener('click', () => {
+    initAudio();
+    if (!actx) return;
+    if (music.playing) {
+      music.enabled = false;
+      stopMusic();
+    } else {
+      music.enabled = true;
+      startMusic();
+    }
+    saveMusicSettings();
+  });
+  musicVolEl.addEventListener('input', () => {
+    music.volume = clamp(Number(musicVolEl.value) / 100, 0, 1);
+    applyVolume();
+    saveMusicSettings();
+  });
+
+  function tone(freq, dur, type = 'sine', vol = 0.03, slideTo = 0, delay = 0) {
+    if (!actx || !sfxGain) return;
+    const t = actx.currentTime + delay;
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(sfxGain);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  }
+  const sndBounce = () => tone(480, 0.09, 'sine', 0.028, 700);
+  const sndSpring = () => tone(380, 0.16, 'triangle', 0.04, 1150);
+  const sndCoin = () => { tone(920, 0.07, 'triangle', 0.035, 1250); tone(1380, 0.08, 'triangle', 0.025, 1600, 0.06); };
+  const sndDie = () => tone(300, 0.4, 'sawtooth', 0.035, 70);
+
+  // ---- Размер экрана ----
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    for (const p of game.platforms) {
+      p.w = Math.min(p.w, W - 56);
+      p.x = clamp(p.x, p.w / 2 + 14, W - p.w / 2 - 14);
+    }
+    for (const c of game.coins) c.x = clamp(c.x, 20, W - 20);
+
+    vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,8,0.55)');
+  }
+
+  function makeStars() {
+    const arr = [];
+    const n = Math.round(clamp((W * H) / 14000, 40, 130));
+    for (let i = 0; i < n; i++) {
+      arr.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: rand(0.5, 2),
+        layer: rand(0.25, 1),
+        tw: rand(0, Math.PI * 2),
+      });
+    }
+    return arr;
+  }
+
+  // ---- Платформы ----
+  // Платформы строятся по ритму: на каждый бит — одна платформа.
+  // Сильные доли (каждый 4-й бит) дают более высокий и широкий уступ,
+  // а горизонтальный рисунок идёт «волной» в такт.
+  function spawnPlatform() {
+    const bpm = TRACKS[music.trackIndex].bpm;
+    const beatDur = 60 / bpm;
+    const diff = clamp(game.maxHeight / 6000, 0, 1);
+    const strong = game.spawnCount % 4 === 0;
+
+    // Безопасный вертикальный шаг: кубик должен успеть подняться
+    // и опуститься на платформу ровно к следующему биту.
+    const q = 0.5 * GRAVITY * beatDur * beatDur;
+    const maxGap = Math.min(148, q * 0.7);
+    const gap = clamp(92 + 20 * diff + (strong ? 24 : 0) + rand(-6, 8), 70, Math.max(70, maxGap));
+
+    const w = clamp(rand(84, 118) + (strong ? 16 : 0) + diff * 8, 64, W - 64);
+    const half = w / 2;
+
+    // За один бит кубик успевает перелететь на такое расстояние.
+    const reach = clamp(MOVE * beatDur * 0.64, 96, Math.min(W * 0.34, 300));
+    const contour = Math.sin((game.spawnCount + 1) * Math.PI / 4);
+    const want = W / 2 + contour * W * 0.27 + (strong ? (game.spawnCount % 8 === 0 ? -34 : 34) : 0);
+    const step = clamp(want - game.topX, -reach, reach) + rand(-0.08, 0.08) * reach;
+    let x = game.topX + step;
+    x = clamp(x, half + 16, W - half - 16);
+
+    const y = game.topY - gap;
+    const spring = game.maxHeight > 1500 && !strong && Math.random() < 0.11;
+
+    game.platforms.push({ x, y, w, h: 18, spring, strong });
+    game.topY = y;
+    game.topX = x;
+    game.spawnCount++;
+
+    if (Math.random() < 0.3) {
+      game.coins.push({
+        x: clamp(x + rand(-w * 0.28, w * 0.28), 16, W - 16),
+        y: y - rand(46, 64),
+        r: 10,
+        phase: rand(0, Math.PI * 2),
+        alive: true,
+      });
+    }
+  }
+
+  function ensurePlatforms() {
+    while (game.topY > game.camY - H * 0.7) spawnPlatform();
+  }
+
+  function cleanup() {
+    const cut = game.camY + H + 220;
+    game.platforms = game.platforms.filter(p => p.y < cut);
+    game.coins = game.coins.filter(c => c.alive && c.y < cut + 80);
+  }
+
+  // ---- Сброс / старт ----
+  function reset() {
+    const size = clamp(Math.min(W, H) * 0.055, 26, 40);
+    player.w = player.h = size;
+    player.x = W / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.sx = 1;
+    player.sy = 1;
+    player.dir = 1;
+
+    game.camY = 0;
+    game.maxHeight = 0;
+    game.topY = H * 0.72 + size / 2;
+    game.topX = W / 2;
+    game.spawnCount = 0;
+    game.shake = 0;
+    game.coinsCollected = 0;
+    game.particles = [];
+    game.coins = [];
+    game.platforms = [];
+    game.stars = makeStars();
+    game.newRecord = false;
+
+    player.y = game.topY - size / 2;
+    game.startY = player.y;
+    player.onPlatform = null;
+
+    const gw = clamp(W * 0.5, 140, 280);
+    const startPlatform = { x: W / 2, y: game.topY, w: gw, h: 20, spring: false, strong: false };
+    game.platforms.push(startPlatform);
+    player.onPlatform = startPlatform;
+    player.grounded = true;
+
+    rhythm.beatDur = 60 / TRACKS[music.trackIndex].bpm;
+    rhythm.lastLaunch = music.playing ? beat.index : -1;
+
+    for (let i = 0; i < 14; i++) spawnPlatform();
+  }
+
+  function startGame() {
+    initAudio();
+    if (music.enabled && !music.playing) startMusic();
+    reset();
+    setMode('playing');
+    state.paused = false;
+    player.sx = 1.16;
+    player.sy = 0.86;
+  }
+
+  function toLobby() {
+    closePanel();
+    closeSkinPanel();
+    reset();
+    state.paused = false;
+    state.lobbyIdle = 0;
+    state.lobbyMood = 0;
+    state.lobbyBlink = 0;
+    state.lobbyBlinkTimer = 2.5;
+    state.lobbyLook = 0;
+    state.lobbyLookCur = 0;
+    state.lobbyLookTimer = 2;
+    setMode('start');
+    updateSkinUI();
+  }
+
+  function die() {
+    setMode('over');
+    state.overAt = state.time;
+    game.shake = 18;
+    burst(player.x, player.y, '#7de3ff', 26, 1.5);
+    sndDie();
+
+    const h = Math.floor(game.maxHeight / METER);
+    if (h > state.best) {
+      state.best = h;
+      game.newRecord = true;
+      saveBest(h);
+    }
+  }
+
+  // ---- Ввод ----
+  const keys = new Set();
+  const pointers = new Map();
+
+  // Некоторые браузеры/оболочки присылают пустой e.code — восстанавливаем по e.key.
+  function keyCode(e) {
+    if (e.code) return e.code;
+    const k = e.key;
+    if (k === ' ' || k === 'Spacebar') return 'Space';
+    if (k === 'Esc') return 'Escape';
+    if (k && (k.startsWith('Arrow') || k === 'Enter' || k === 'Escape')) return k;
+    if (k && k.length === 1) {
+      const ch = k.toUpperCase();
+      if (ch >= 'A' && ch <= 'Z') return 'Key' + ch;
+      if (ch >= '0' && ch <= '9') return 'Digit' + ch;
+    }
+    return k || '';
+  }
+
+  function inputDir() {
+    let d = 0;
+    if (keys.has('ArrowLeft') || keys.has('KeyA')) d -= 1;
+    if (keys.has('ArrowRight') || keys.has('KeyD')) d += 1;
+    for (const v of pointers.values()) d += v;
+    return clamp(d, -1, 1);
+  }
+
+  function canRestart() {
+    return state.time - state.overAt > 0.45;
+  }
+
+  function pressStart() {
+    if (panelOpen || skinPanelOpen) return;
+    if (state.mode === 'start') startGame();
+    else if (state.mode === 'over' && canRestart()) startGame();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const code = keyCode(e);
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','Space','Enter'].includes(code)) {
+      e.preventDefault();
+    }
+    initAudio();
+    noteLobbyActivity();
+
+    if (code === 'Escape') {
+      if (panelOpen) closePanel();
+      else if (skinPanelOpen) closeSkinPanel();
+      else if (state.mode === 'over') toLobby();
+      return;
+    }
+    if (code === 'KeyM') {
+      if (!panelOpen && !skinPanelOpen) toggleMusic();
+      return;
+    }
+    if (code === 'KeyK') {
+      if (!panelOpen && !skinPanelOpen && state.mode === 'start') openSkinPanel();
+      return;
+    }
+    if (panelOpen || skinPanelOpen) return;
+
+    keys.add(code);
+    if (code === 'Space' || code === 'Enter') pressStart();
+  }, { passive: false });
+
+  window.addEventListener('keyup', (e) => keys.delete(keyCode(e)));
+  window.addEventListener('blur', () => { keys.clear(); pointers.clear(); });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    initAudio();
+    noteLobbyActivity();
+    if (panelOpen || skinPanelOpen) return;
+    if (state.mode !== 'playing') {
+      pressStart();
+      return;
+    }
+    pointers.set(e.pointerId, e.clientX < W / 2 ? -1 : 1);
+    touchHint = 1;
+  });
+
+  function releasePointer(e) {
+    pointers.delete(e.pointerId);
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('pointerleave', releasePointer);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  let touchHint = 0;
+
+  // ---- Частицы ----
+  function burst(x, y, color, count, power) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = rand(60, 300) * power;
+      game.particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 120 * power,
+        life: rand(0.3, 0.75),
+        max: 0.75,
+        size: rand(2, 5.5),
+        color,
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (const p of game.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 900 * dt;
+      p.vx *= (1 - 2.2 * dt);
+      p.life -= dt;
+    }
+    game.particles = game.particles.filter(p => p.life > 0);
+  }
+
+  // ---- Физика игрока ----
+  function nextPlatformAbove(from) {
+    let best = null;
+    for (const p of game.platforms) {
+      if (p === from) continue;
+      if (p.y < from.y - 16 && (!best || p.y > best.y)) best = p;
+    }
+    return best;
+  }
+
+  // Прыжок выполняется строго на бит музыки: полёт занимает чуть меньше
+  // бита, поэтому кубик приземляется до доли и отталкивается ровно на удар.
+  function tryLaunch(dt) {
+    if (!player.grounded || !player.onPlatform) return;
+    const from = player.onPlatform;
+    const live = music.playing && actx && actx.state === 'running';
+
+    if (live) {
+      if (actx.currentTime < music.startAt - 0.02) return;
+      if (beat.index <= rhythm.lastLaunch) return;
+      if (beat.phase > 0.18) return; // опоздали на этот бит — ждём следующий
+      rhythm.lastLaunch = beat.index;
+    }
+
+    let v0;
+    if (live) {
+      const target = nextPlatformAbove(from);
+      const t = rhythm.beatDur * FLIGHT_BEATS;
+      const q = 0.5 * GRAVITY * t * t;
+      const gap = target ? from.y - target.y : 110;
+      const dh = clamp(gap, 46, q * 0.78);
+      // Скорость подобрана так, чтобы приземлиться чуть раньше бита;
+      // +0.5*g*dt гасит погрешность полунеявного интегрирования.
+      v0 = dh / t + (GRAVITY * t) / 2 + 0.5 * GRAVITY * (dt || 0);
+      if (from.spring) v0 *= 1.1;
+    } else {
+      v0 = -JUMP;
+      if (from.spring) v0 *= SPRING_MULT;
+    }
+
+    player.vy = -v0;
+    player.grounded = false;
+    player.onPlatform = null;
+    player.sx = live ? 1.28 : 1.22;
+    player.sy = live ? 0.76 : 0.8;
+    game.shake = Math.max(game.shake, from.spring ? 9 : 3);
+
+    if (from.spring) {
+      burst(player.x, player.y + player.h / 2, '#ffcf4d', 14, 1.25);
+      sndSpring();
+    } else {
+      burst(player.x, player.y + player.h / 2, '#7de3ff', 7, 0.75);
+      sndBounce();
+    }
+  }
+
+  function updatePlayer(dt) {
+    const dir = inputDir();
+    if (dir !== 0) player.dir = dir;
+
+    const speed = player.grounded ? MOVE * 0.78 : MOVE;
+    player.vx += (dir * speed - player.vx) * Math.min(1, dt * 12);
+    player.x += player.vx * dt;
+
+    const half = player.w / 2;
+    if (player.x < half + 10) { player.x = half + 10; player.vx = Math.max(0, player.vx); }
+    if (player.x > W - half - 10) { player.x = W - half - 10; player.vx = Math.min(0, player.vx); }
+
+    if (player.grounded && player.onPlatform) {
+      const p = player.onPlatform;
+      const minX = p.x - p.w / 2 + half - 6;
+      const maxX = p.x + p.w / 2 - half + 6;
+      if (minX <= maxX) {
+        if (player.x < minX) { player.x = minX; player.vx = Math.max(0, player.vx); }
+        if (player.x > maxX) { player.x = maxX; player.vx = Math.min(0, player.vx); }
+      }
+      player.y = p.y - player.h / 2;
+      player.vy = 0;
+      tryLaunch(dt);
+    }
+
+    if (!player.grounded) {
+      const prevBottom = player.y + player.h / 2;
+      player.vy += GRAVITY * dt;
+      player.y += player.vy * dt;
+
+      if (player.vy > 0) {
+        let landed = null;
+        const left = player.x - player.w / 2;
+        const right = player.x + player.w / 2;
+
+        for (const p of game.platforms) {
+          const overlapX = right > p.x - p.w / 2 + 3 && left < p.x + p.w / 2 - 3;
+          const bottom = player.y + player.h / 2;
+          if (overlapX && prevBottom <= p.y + 2 && bottom >= p.y) {
+            if (!landed || p.y < landed.y) landed = p;
+          }
+        }
+
+        if (landed) {
+          player.y = landed.y - player.h / 2;
+          player.vy = 0;
+          player.grounded = true;
+          player.onPlatform = landed;
+          player.sx = 1.22;
+          player.sy = 0.82;
+          game.shake = Math.max(game.shake, landed.spring ? 8 : 4);
+          burst(player.x, player.y + player.h / 2, landed.spring ? '#ffcf4d' : '#7de3ff', 6, 0.6);
+        }
+      }
+    }
+
+    player.sx += (1 - player.sx) * Math.min(1, dt * 11);
+    player.sy += (1 - player.sy) * Math.min(1, dt * 11);
+  }
+
+  function updateCamera(dt) {
+    const target = player.y - H * 0.42;
+    if (target < game.camY) {
+      game.camY += (target - game.camY) * Math.min(1, dt * 13);
+    }
+  }
+
+  function collectCoins() {
+    for (const c of game.coins) {
+      if (!c.alive) continue;
+      const dx = player.x - c.x;
+      const dy = player.y - c.y;
+      const r = c.r + player.w * 0.55;
+      if (dx * dx + dy * dy < r * r) {
+        c.alive = false;
+        game.coinsCollected++;
+        state.coins++;
+        saveCoins(state.coins);
+        updateSkinUI();
+        game.shake = Math.max(game.shake, 3);
+        burst(c.x, c.y, '#ffd166', 14, 1);
+        sndCoin();
+      }
+    }
+  }
+
+  function updateLobby(dt) {
+    if (panelOpen || skinPanelOpen) state.lobbyIdle = 0;
+    else state.lobbyIdle += dt;
+
+    const sadTarget = state.lobbyIdle > LOBBY_SAD_AFTER ? 1 : 0;
+    state.lobbyMood += (sadTarget - state.lobbyMood) * Math.min(1, dt * 2.4);
+
+    state.lobbyBlinkTimer -= dt;
+    if (state.lobbyBlinkTimer <= 0) {
+      state.lobbyBlink = 1;
+      state.lobbyBlinkTimer = rand(2.4, 5.4);
+    }
+    state.lobbyBlink = Math.max(0, state.lobbyBlink - dt * 7);
+
+    if (state.lobbyMood < 0.6) {
+      state.lobbyLookTimer -= dt;
+      if (state.lobbyLookTimer <= 0) {
+        state.lobbyLook = rand(-1, 1);
+        state.lobbyLookTimer = rand(1.6, 3.4);
+      }
+    } else {
+      state.lobbyLook = 0;
+    }
+    state.lobbyLookCur += (state.lobbyLook - state.lobbyLookCur) * Math.min(1, dt * 5);
+  }
+
+  function update(dt) {
+    state.time += dt;
+    game.shake = Math.max(0, game.shake - dt * 55);
+    touchHint = Math.max(0, touchHint - dt * 2);
+    updateBeat();
+    updateParticles(dt);
+    updateRings(dt);
+
+    if (state.mode === 'playing' && !state.paused) {
+      updatePlayer(dt);
+      updateCamera(dt);
+      ensurePlatforms();
+      cleanup();
+      collectCoins();
+
+      game.maxHeight = Math.max(game.maxHeight, game.startY - player.y);
+
+      if (player.y - player.h / 2 > game.camY + H + 60) die();
+    } else if (state.mode === 'playing') {
+      // пауза (открыт каталог) — мягко возвращаем кубик к норме
+      player.sx += (1 - player.sx) * Math.min(1, dt * 11);
+      player.sy += (1 - player.sy) * Math.min(1, dt * 11);
+    } else if (state.mode === 'start') {
+      updateLobby(dt);
+    }
+  }
+
+  // ---- Отрисовка ----
+  function drawBackground() {
+    const depth = clamp(game.maxHeight / 9000, 0, 1);
+
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgb(${lerp(6, 26, depth) | 0},${lerp(11, 8, depth) | 0},${lerp(31, 46, depth) | 0})`);
+    g.addColorStop(0.6, `rgb(${lerp(16, 40, depth) | 0},${lerp(23, 12, depth) | 0},${lerp(54, 72, depth) | 0})`);
+    g.addColorStop(1, `rgb(${lerp(30, 60, depth) | 0},${lerp(36, 20, depth) | 0},${lerp(82, 96, depth) | 0})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // звёзды с параллаксом
+    for (const s of game.stars) {
+      const y = mod(s.y * H - game.camY * 0.22 * s.layer, H);
+      const a = (0.3 + 0.7 * Math.abs(Math.sin(state.time * 1.3 + s.tw))) * s.layer * (1 + beat.pulse * 0.55);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#d6ecff';
+      ctx.beginPath();
+      ctx.arc(s.x * W, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // мягкое свечение "луны"
+    const moonY = mod(H * 0.2 - game.camY * 0.05, H * 1.5);
+    const moon = ctx.createRadialGradient(W * 0.78, moonY, 0, W * 0.78, moonY, Math.min(W, H) * 0.3);
+    moon.addColorStop(0, 'rgba(120,190,255,0.10)');
+    moon.addColorStop(0.45, 'rgba(120,140,255,0.045)');
+    moon.addColorStop(1, 'rgba(120,140,255,0)');
+    ctx.fillStyle = moon;
+    ctx.fillRect(0, 0, W, H);
+
+    // свечение сцены в цвете трека — пульсирует на бит
+    if (music.playing && beat.pulse > 0.01) {
+      const track = TRACKS[music.trackIndex];
+      const gl = ctx.createRadialGradient(W / 2, H * 1.08, 0, W / 2, H * 1.08, Math.max(W, H) * 0.9);
+      gl.addColorStop(0, `rgba(${track.rgb},${(0.11 * beat.pulse).toFixed(3)})`);
+      gl.addColorStop(0.5, `rgba(${track.rgb},${(0.04 * beat.pulse).toFixed(3)})`);
+      gl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gl;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function drawPlatforms() {
+    const track = TRACKS[music.trackIndex];
+    for (const p of game.platforms) {
+      if (p.y + p.h < game.camY - 40 || p.y > game.camY + H + 40) continue;
+
+      const lp = platformPulse(p);
+      const sx = 1 + 0.06 * lp;
+      const sy = 1 + 0.28 * lp;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
+
+      ctx.shadowColor = p.spring
+        ? `rgba(255,190,70,${(0.55 + 0.35 * lp).toFixed(3)})`
+        : `rgba(${track.rgb},${(0.32 + 0.42 * lp).toFixed(3)})`;
+      ctx.shadowBlur = 16 + 30 * lp;
+
+      rr(-p.w / 2, 0, p.w, p.h, 9);
+      const grd = ctx.createLinearGradient(0, 0, 0, p.h);
+      if (p.spring) {
+        grd.addColorStop(0, '#ffe59a');
+        grd.addColorStop(0.5, '#ffb140');
+        grd.addColorStop(1, '#c4760c');
+      } else {
+        grd.addColorStop(0, '#a5ecff');
+        grd.addColorStop(0.35, '#4aa8f0');
+        grd.addColorStop(1, '#2b4fa8');
+      }
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      if (lp > 0.02) {
+        rr(-p.w / 2, 0, p.w, p.h, 9);
+        ctx.fillStyle = `rgba(${track.rgb},${(0.22 * lp).toFixed(3)})`;
+        ctx.fill();
+      }
+
+      rr(-p.w / 2 + 7, 3, p.w - 14, 3.5, 2);
+      ctx.fillStyle = `rgba(255,255,255,${(0.5 + 0.4 * lp).toFixed(3)})`;
+      ctx.fill();
+
+      if (p.spring) {
+        ctx.strokeStyle = 'rgba(92,46,0,0.6)';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-10, 12);
+        ctx.lineTo(-3, 7);
+        ctx.lineTo(3, 12);
+        ctx.lineTo(10, 7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawCoins() {
+    for (const c of game.coins) {
+      if (!c.alive) continue;
+      if (c.y < game.camY - 50 || c.y > game.camY + H + 50) continue;
+
+      const bp = music.playing ? Math.pow(1 - mod(beat.pos + c.phase * 0.12, 1), 3) : 0;
+      const spin = music.playing ? beat.pos * Math.PI * 2 : state.time * 2.6;
+      const squash = Math.abs(Math.cos(spin + c.phase));
+      const scale = 1 + 0.32 * bp;
+      const bob = Math.sin(state.time * 3 + c.phase) * 4 - bp * 3;
+
+      ctx.save();
+      ctx.translate(c.x, c.y + bob);
+      ctx.shadowColor = 'rgba(255,200,70,0.75)';
+      ctx.shadowBlur = 14 + 12 * bp;
+      ctx.fillStyle = '#ffcf4d';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(2.5, c.r * squash * scale), c.r * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,244,170,0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(1.5, c.r * squash * scale * 0.6), c.r * scale * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawParticles() {
+    for (const p of game.particles) {
+      const a = clamp(p.life / p.max, 0, 1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.4 + a * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Рисует тело кубика без лица (центр — в 0,0).
+  function drawCubeBody(s, sk, pulse) {
+    ctx.shadowColor = `rgba(${sk.glow},0.7)`;
+    ctx.shadowBlur = 24 + 26 * pulse;
+    rr(-s / 2, -s / 2, s, s, s * 0.24);
+    const g = ctx.createLinearGradient(0, -s / 2, 0, s / 2);
+    g.addColorStop(0, sk.top);
+    g.addColorStop(0.4, sk.mid);
+    g.addColorStop(1, sk.bot);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // блик сверху
+    rr(-s * 0.34, -s * 0.36, s * 0.5, s * 0.14, s * 0.07);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fill();
+  }
+
+  // mood: 0 — весёлый, 1 — грустный; look: -1..1 (взгляд), blink: 0..1.
+  function drawCubeFace(s, sk, mood, look, blink) {
+    const m = clamp(mood, 0, 1);
+    const eyeY = -s * 0.06 + m * s * 0.035;
+    const eyeR = s * 0.085;
+    const eyeH = Math.max(eyeR * 0.14, eyeR * (1 - 0.85 * clamp(blink, 0, 1)));
+    const lookX = look * s * 0.09;
+
+    ctx.fillStyle = sk.eye;
+    ctx.beginPath(); ctx.ellipse(-s * 0.17 + lookX, eyeY, eyeR, eyeH, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(s * 0.17 + lookX, eyeY, eyeR, eyeH, 0, 0, Math.PI * 2); ctx.fill();
+
+    // грустные брови
+    if (m > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = m * 0.8;
+      ctx.strokeStyle = sk.eye;
+      ctx.lineWidth = Math.max(1.4, s * 0.035);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.27, -s * 0.17);
+      ctx.lineTo(-s * 0.08, -s * 0.22);
+      ctx.moveTo(s * 0.27, -s * 0.17);
+      ctx.lineTo(s * 0.08, -s * 0.22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // рот: улыбка плавно сменяется грустной дугой
+    ctx.lineWidth = Math.max(1.6, s * 0.045);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = sk.eye;
+    if (m < 0.98) {
+      ctx.globalAlpha = (1 - m) * 0.85;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.08, s * 0.15, Math.PI * 0.18, Math.PI * 0.82);
+      ctx.stroke();
+    }
+    if (m > 0.02) {
+      ctx.globalAlpha = m * 0.9;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.21, s * 0.135, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCube(s, sk, mood, look, blink, pulse) {
+    drawCubeBody(s, sk, pulse);
+    drawCubeFace(s, sk, mood, look, blink);
+  }
+
+  function drawPlayer() {
+    const s = player.w;
+    const tilt = clamp(player.vx / MOVE, -1, 1) * 0.12;
+    const bp = beat.pulse;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(tilt);
+    ctx.scale(player.sx * (1 + 0.045 * bp), player.sy * (1 + 0.045 * bp));
+    drawCube(s, currentSkin(), 0, player.dir, 0, bp);
+    ctx.restore();
+  }
+
+  function drawHud() {
+    const h = Math.floor(game.maxHeight / METER);
+    const pad = Math.max(16, W * 0.025);
+
+    ctx.save();
+    ctx.textBaseline = 'top';
+
+    // высота
+    ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#eaf7ff';
+    ctx.font = font(clamp(W * 0.045, 28, 42), 800);
+    const htxt = String(h);
+    ctx.fillText(htxt, pad, pad - 4);
+    const hw = ctx.measureText(htxt).width;
+    ctx.font = font(clamp(W * 0.018, 14, 18), 600);
+    ctx.fillStyle = 'rgba(190,225,255,0.72)';
+    ctx.fillText('м', pad + hw + 5, pad + 14);
+
+    // монеты
+    ctx.shadowBlur = 0;
+    const cy = pad + clamp(W * 0.045, 28, 42) + 6;
+    ctx.beginPath();
+    ctx.arc(pad + 8, cy + 8, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffcf4d';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,244,170,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pad + 8, cy + 8, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(220,240,255,0.85)';
+    ctx.font = font(16, 700);
+    ctx.fillText('× ' + game.coinsCollected, pad + 22, cy);
+
+    // рекорд
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(200,230,255,0.65)';
+    ctx.font = font(14, 600);
+    ctx.fillText('РЕКОРД', W - pad, pad + 2);
+    ctx.fillStyle = '#eaf7ff';
+    ctx.font = font(22, 800);
+    ctx.fillText(state.best + ' м', W - pad, pad + 20);
+
+    ctx.restore();
+
+    // подсказки для тач-экранов
+    if (state.mode === 'playing' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      const base = 0.13 + touchHint * 0.12;
+      const by = H - 52;
+      ctx.save();
+      ctx.globalAlpha = base;
+      ctx.fillStyle = '#b9e6ff';
+      ctx.beginPath(); ctx.arc(46, by, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(W - 46, by, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = base + 0.35;
+      ctx.fillStyle = '#0a1730';
+      ctx.font = font(18, 800);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('◀', 46, by + 1);
+      ctx.fillText('▶', W - 46, by + 1);
+      ctx.restore();
+    }
+  }
+
+  function drawLobby() {
+    const t = state.time;
+    const sk = currentSkin();
+    const track = TRACKS[music.trackIndex];
+    const cx = W / 2;
+    const size = clamp(Math.min(W, H) * 0.16, 64, 132);
+    const cy = H * 0.53;
+    const mood = state.lobbyMood;
+    const bob = Math.sin(t * 1.7) * (2.2 + mood * 1.2);
+    const breath = Math.sin(t * 1.7 + Math.PI / 2) * 0.016;
+    const podiumY = cy + size / 2 + 10;
+    const podiumW = size * 2.2;
+    const podiumH = Math.max(12, size * 0.11);
+
+    // мягкое свечение вокруг кубика
+    const glowA = Math.max(0, 0.2 - mood * 0.08) + (music.playing ? beat.pulse * 0.08 : 0);
+    const glow = ctx.createRadialGradient(cx, cy, size * 0.25, cx, cy, size * 2.6);
+    glow.addColorStop(0, `rgba(${sk.glow},${glowA.toFixed(3)})`);
+    glow.addColorStop(0.55, `rgba(${sk.glow},${(glowA * 0.35).toFixed(3)})`);
+    glow.addColorStop(1, `rgba(${sk.glow},0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - size * 3, cy - size * 3, size * 6, size * 6);
+
+    // кольца на бит
+    if (music.playing) {
+      for (let i = 0; i < 3; i++) {
+        const ph = mod(beat.pos + i / 3, 1);
+        const a = (1 - ph) * 0.2 * (0.5 + beat.pulse);
+        if (a <= 0.01) continue;
+        ctx.strokeStyle = `rgba(${track.rgb},${a.toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, podiumY + podiumH * 0.4, size * (0.9 + ph * 1.3), size * (0.22 + ph * 0.4), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // парящие пылинки
+    for (let i = 0; i < 7; i++) {
+      const ang = t * 0.28 + i * 2.399;
+      const rad = size * (1.15 + 0.22 * Math.sin(t * 0.5 + i));
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang * 1.3) * size * 0.75;
+      const a = (0.16 + 0.25 * (0.5 + 0.5 * Math.sin(t * 1.7 + i))) * (1 - mood * 0.4);
+      ctx.fillStyle = `rgba(${sk.glow},${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(1, size * 0.018), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // подиум
+    ctx.save();
+    ctx.shadowColor = `rgba(${sk.glow},0.42)`;
+    ctx.shadowBlur = 22;
+    rr(cx - podiumW / 2, podiumY, podiumW, podiumH, podiumH / 2);
+    const pg = ctx.createLinearGradient(0, podiumY, 0, podiumY + podiumH);
+    pg.addColorStop(0, '#bff2ff');
+    pg.addColorStop(0.4, '#4fb4ef');
+    pg.addColorStop(1, '#22428f');
+    ctx.fillStyle = pg;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    rr(cx - podiumW / 2 + 8, podiumY + 3, podiumW - 16, 3, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fill();
+    ctx.restore();
+
+    // тень под кубиком
+    ctx.fillStyle = `rgba(0,0,0,${(0.28 - mood * 0.05).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, podiumY + 1, size * 0.62, size * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // кубик по центру
+    ctx.save();
+    ctx.translate(cx, cy - bob);
+    ctx.rotate(Math.sin(t * 1.1) * 0.02 + state.lobbyLookCur * 0.025);
+    ctx.scale(1 + breath, 1 - breath);
+    drawCube(size, sk, mood, state.lobbyLookCur, state.lobbyBlink, beat.pulse);
+    ctx.restore();
+
+    // заголовок и рекорд
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const titleSize = clamp(Math.min(W * 0.09, H * 0.085), 24, 46);
+    const titleY = clamp(H * 0.13, 64, 110);
+
+    const tg = ctx.createLinearGradient(cx - 240, titleY - 30, cx + 240, titleY + 30);
+    tg.addColorStop(0, '#e6fbff');
+    tg.addColorStop(0.55, track.accent);
+    tg.addColorStop(1, '#7aa8ff');
+    ctx.shadowColor = `rgba(${track.rgb},0.45)`;
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = tg;
+    ctx.font = font(titleSize, 800);
+    ctx.fillText('КУБИК-ПРЫГУН', cx, titleY);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = 'rgba(190,225,255,0.68)';
+    ctx.font = font(clamp(titleSize * 0.3, 12, 15), 600);
+    ctx.fillText('РИТМ · ПРЫЖКИ · СКИНЫ', cx, titleY + titleSize * 0.72);
+
+    ctx.fillStyle = 'rgba(255,209,102,0.95)';
+    ctx.font = font(14, 700);
+    ctx.fillText(`★ РЕКОРД ${state.best} м`, cx, titleY + titleSize * 1.35);
+    ctx.restore();
+  }
+
+  function drawOverOverlay() {
+    ctx.fillStyle = 'rgba(3,7,20,0.6)';
+    ctx.fillRect(0, 0, W, H);
+
+    const pw = Math.min(W - 36, 420);
+    const ph = Math.min(320, H - 36);
+    const px = (W - pw) / 2;
+    const py = (H - ph) / 2;
+    const h = Math.floor(game.maxHeight / METER);
+
+    ctx.save();
+    rr(px, py, pw, ph, 26);
+    ctx.fillStyle = 'rgba(13,21,46,0.9)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,120,140,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#ff9fb0';
+    ctx.font = font(Math.min(pw * 0.07, 30), 800);
+    ctx.fillText('ПАДЕНИЕ!', px + pw / 2, py + 52);
+
+    const hs = Math.min(pw * 0.18, 76);
+    ctx.fillStyle = '#eaf7ff';
+    ctx.font = font(hs, 800);
+    ctx.fillText(h + ' м', px + pw / 2, py + 116);
+
+    ctx.font = font(16, 600);
+    ctx.fillStyle = 'rgba(200,230,255,0.75)';
+    ctx.fillText('Монеты: ' + game.coinsCollected, px + pw / 2, py + 166);
+
+    ctx.fillStyle = game.newRecord ? '#ffd166' : 'rgba(200,230,255,0.75)';
+    ctx.font = font(game.newRecord ? 19 : 16, game.newRecord ? 800 : 600);
+    ctx.fillText(game.newRecord ? '★ Новый рекорд: ' + state.best + ' м' : 'Рекорд: ' + state.best + ' м', px + pw / 2, py + 198);
+
+    const pulse = 0.55 + 0.45 * Math.sin(state.time * 3);
+    ctx.globalAlpha = canRestart() ? pulse : 0.3;
+    ctx.fillStyle = '#7fe3ff';
+    ctx.font = font(Math.min(pw * 0.05, 20), 800);
+    ctx.fillText('ЕЩЁ РАЗ — ПРОБЕЛ ИЛИ ТАП', px + pw / 2, py + ph - 46);
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(170,205,240,0.6)';
+    ctx.font = font(12.5, 600);
+    ctx.fillText('ESC — ВЕРНУТЬСЯ В ЛОББИ', px + pw / 2, py + ph - 19);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBackground();
+
+    if (state.mode === 'start') {
+      drawLobby();
+      if (vignette) {
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
+
+    ctx.save();
+    const sh = game.shake;
+    if (sh > 0.2) {
+      ctx.translate(rand(-sh, sh) * 0.5, rand(-sh, sh) * 0.5);
+    }
+    ctx.translate(0, -game.camY);
+
+    drawRings();
+    drawPlatforms();
+    drawCoins();
+    drawParticles();
+    if (state.mode !== 'over') drawPlayer();
+
+    ctx.restore();
+
+    if (vignette) {
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    drawHud();
+
+    if (state.mode === 'over') drawOverOverlay();
+  }
+
+  // ---- Цикл ----
+  let last = performance.now();
+  function frame(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (!isFinite(dt) || dt < 0) dt = 0;
+    dt = Math.min(dt, 0.033);
+
+    update(dt);
+    render();
+    updateMusicBar();
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+  loadMusicSettings();
+  applyAccent(TRACKS[music.trackIndex]);
+  buildTrackList();
+  updateMusicUI();
+  buildSkinList();
+
+  resize();
+  reset();
+  setMode('start');
+  updateSkinUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
